@@ -15,22 +15,14 @@ class StokService
 {
     private function miktarKontrol(float $miktar): void
     {
-        if (
-            !is_finite($miktar) ||
-            $miktar <= 0 ||
-            round($miktar, 3) != $miktar
-        ) {
-            throw new InvalidArgumentException(
-                'Gecersiz stok miktari.'
-            );
+        if (!is_finite($miktar) || $miktar <= 0 || round($miktar, 3) != $miktar) {
+            throw new InvalidArgumentException('Gecersiz stok miktari.');
         }
     }
 
     private function urunKontrol(int $urunId): void
     {
-        $urun = Urun::whereKey($urunId)
-            ->lockForUpdate()
-            ->firstOrFail();
+        $urun = Urun::whereKey($urunId)->lockForUpdate()->firstOrFail();
 
         if (!$urun->aktif) {
             throw ValidationException::withMessages([
@@ -45,9 +37,7 @@ class StokService
         sort($depoIdleri);
 
         foreach ($depoIdleri as $depoId) {
-            $depo = Depo::whereKey($depoId)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $depo = Depo::whereKey($depoId)->lockForUpdate()->firstOrFail();
 
             if (!$depo->aktif) {
                 throw ValidationException::withMessages([
@@ -63,9 +53,7 @@ class StokService
             return;
         }
 
-        $cari = Cari::whereKey($cariId)
-            ->lockForUpdate()
-            ->firstOrFail();
+        $cari = Cari::whereKey($cariId)->lockForUpdate()->firstOrFail();
 
         if (!$cari->aktif) {
             throw ValidationException::withMessages([
@@ -80,31 +68,21 @@ class StokService
         float $miktar,
         ?int $cariId = null,
         ?float $birimFiyat = null,
-        ?string $aciklama = null
+        ?string $aciklama = null,
+        ?string $belgeNo = null
     ): Stok {
-
         $this->miktarKontrol($miktar);
 
         return DB::transaction(function () use (
-            $urunId,
-            $depoId,
-            $miktar,
-            $cariId,
-            $birimFiyat,
-            $aciklama
+            $urunId, $depoId, $miktar, $cariId, $birimFiyat, $aciklama, $belgeNo
         ) {
             $this->urunKontrol($urunId);
             $this->depoKontrol([$depoId]);
             $this->cariKontrol($cariId);
 
             $stok = Stok::firstOrCreate(
-                [
-                    'urun_id' => $urunId,
-                    'depo_id' => $depoId,
-                ],
-                [
-                    'miktar' => 0,
-                ]
+                ['urun_id' => $urunId, 'depo_id' => $depoId],
+                ['miktar' => 0]
             );
 
             $stok->increment('miktar', $miktar);
@@ -117,6 +95,7 @@ class StokService
                 'miktar' => $miktar,
                 'birim_fiyat' => $birimFiyat,
                 'islem_tarihi' => now(),
+                'belge_no' => $belgeNo,
                 'aciklama' => $aciklama,
             ]);
 
@@ -130,18 +109,13 @@ class StokService
         float $miktar,
         ?int $cariId = null,
         ?float $birimFiyat = null,
-        ?string $aciklama = null
+        ?string $aciklama = null,
+        ?string $belgeNo = null
     ): Stok {
-
         $this->miktarKontrol($miktar);
 
         return DB::transaction(function () use (
-            $urunId,
-            $depoId,
-            $miktar,
-            $cariId,
-            $birimFiyat,
-            $aciklama
+            $urunId, $depoId, $miktar, $cariId, $birimFiyat, $aciklama, $belgeNo
         ) {
             $this->urunKontrol($urunId);
             $this->depoKontrol([$depoId]);
@@ -153,9 +127,7 @@ class StokService
                 ->first();
 
             if (!$stok || $stok->miktar < $miktar) {
-                throw new \RuntimeException(
-                    'Yetersiz stok miktari.'
-                );
+                throw new \RuntimeException('Yetersiz stok miktari.');
             }
 
             $stok->decrement('miktar', $miktar);
@@ -168,6 +140,7 @@ class StokService
                 'miktar' => $miktar,
                 'birim_fiyat' => $birimFiyat,
                 'islem_tarihi' => now(),
+                'belge_no' => $belgeNo,
                 'aciklama' => $aciklama,
             ]);
 
@@ -182,21 +155,14 @@ class StokService
         float $miktar,
         ?string $aciklama = null
     ): array {
-
         $this->miktarKontrol($miktar);
 
         if ($depoId === $hedefDepoId) {
-            throw new InvalidArgumentException(
-                'Kaynak ve hedef depo ayni olamaz.'
-            );
+            throw new InvalidArgumentException('Kaynak ve hedef depo ayni olamaz.');
         }
 
         return DB::transaction(function () use (
-            $urunId,
-            $depoId,
-            $hedefDepoId,
-            $miktar,
-            $aciklama
+            $urunId, $depoId, $hedefDepoId, $miktar, $aciklama
         ) {
             $this->urunKontrol($urunId);
             $this->depoKontrol([$depoId, $hedefDepoId]);
@@ -207,19 +173,12 @@ class StokService
                 ->first();
 
             if (!$kaynakStok || $kaynakStok->miktar < $miktar) {
-                throw new \RuntimeException(
-                    'Yetersiz stok miktari.'
-                );
+                throw new \RuntimeException('Yetersiz stok miktari.');
             }
 
             $hedefStok = Stok::firstOrCreate(
-                [
-                    'urun_id' => $urunId,
-                    'depo_id' => $hedefDepoId,
-                ],
-                [
-                    'miktar' => 0,
-                ]
+                ['urun_id' => $urunId, 'depo_id' => $hedefDepoId],
+                ['miktar' => 0]
             );
 
             $kaynakStok->decrement('miktar', $miktar);

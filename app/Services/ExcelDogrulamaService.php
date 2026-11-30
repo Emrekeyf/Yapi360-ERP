@@ -35,7 +35,6 @@ class ExcelDogrulamaService
         ];
 
         foreach ($sayfalar as $sayfa) {
-
             $ad = $sayfa['sayfa'];
 
             if (!isset($beklenenBasliklar[$ad])) {
@@ -59,11 +58,9 @@ class ExcelDogrulamaService
             }
 
             $cariMi = $ad === 'Cariler';
-
             $kodlar = [];
 
             foreach ($sayfa['kayitlar'] as $kayit) {
-
                 $kod = $this->temizleme->anahtar(
                     $kayit['veriler'][0] ?? null
                 );
@@ -79,23 +76,22 @@ class ExcelDogrulamaService
                 'sorunsuz' => 0,
                 'hatali' => 0,
                 'uyarili' => 0,
+                'excel_mukerrer' => 0,
+                'veritabaninda_mevcut' => 0,
+                'diger_hata' => 0,
                 'kayitlar' => []
             ];
 
             foreach ($sayfa['kayitlar'] as $kayit) {
-
                 $v = $kayit['veriler'];
-
                 $hatalar = [];
                 $uyarilar = [];
 
-                $kod = $this->temizleme->metin(
-                    $v[0] ?? null
-                );
+                $excelMukkerrer = false;
+                $veritabanindaMevcut = false;
 
-                $isim = $this->temizleme->metin(
-                    $v[1] ?? null
-                );
+                $kod = $this->temizleme->metin($v[0] ?? null);
+                $isim = $this->temizleme->metin($v[1] ?? null);
 
                 if ($kod === null) {
                     $hatalar[] = 'Kod eksik.';
@@ -106,7 +102,6 @@ class ExcelDogrulamaService
                 }
 
                 if ($kod !== null) {
-
                     if (mb_strlen($kod) > 50) {
                         $hatalar[] = 'Kod 50 karakteri aşamaz.';
                     }
@@ -114,6 +109,7 @@ class ExcelDogrulamaService
                     $anahtar = $this->temizleme->anahtar($kod);
 
                     if (($kodlar[$anahtar] ?? 0) > 1) {
+                        $excelMukkerrer = true;
                         $hatalar[] = 'Excel içinde mükerrer kod.';
                     }
 
@@ -122,6 +118,7 @@ class ExcelDogrulamaService
                         : Urun::where('stok_kodu', $kod)->exists();
 
                     if ($mevcut) {
+                        $veritabanindaMevcut = true;
                         $hatalar[] = 'Kod veritabanında mevcut.';
                     }
                 }
@@ -131,84 +128,71 @@ class ExcelDogrulamaService
                 }
 
                 if ($cariMi) {
-
-                    if (!$this->temizleme->cariTipi(
-                        $v[2] ?? null
-                    )) {
+                    if (!$this->temizleme->cariTipi($v[2] ?? null)) {
                         $hatalar[] = 'Cari tipi geçersiz.';
                     }
 
-                    $vergi = $this->temizleme->metin(
-                        $v[3] ?? null
-                    );
+                    $vergi = $this->temizleme->metin($v[3] ?? null);
 
                     if (
                         $vergi !== null &&
                         !preg_match('/^\d{10,11}$/', $vergi)
                     ) {
-                        $hatalar[] = 'VKN/TCKN biçimi geçersiz.';
+                        $uyarilar[] =
+                            'VKN/TCKN geçersiz; bu alan aktarılmayacak.';
                     }
 
-                    $email = $this->temizleme->metin(
-                        $v[6] ?? null
-                    );
+                    $email = $this->temizleme->metin($v[6] ?? null);
 
                     if (
                         $email !== null &&
                         !filter_var($email, FILTER_VALIDATE_EMAIL)
                     ) {
-                        $hatalar[] = 'E-posta geçersiz.';
+                        $uyarilar[] =
+                            'E-posta geçersiz; bu alan aktarılmayacak.';
                     }
 
+                    // Açılış bakiyesi doğrulanır.
+                    // Mevcut carilerin üzerine otomatik yazılmaz.
                     try {
+                        $bakiye = $this->temizleme->sayi($v[10] ?? null);
 
-                        $risk = $this->temizleme->riskLimiti(
-                            $v[9] ?? null
-                        );
-
-                        if ($risk !== null) {
+                        if ($bakiye !== null) {
                             $this->sinirKontrol(
-                                $risk,
-                                'Risk limiti',
+                                $bakiye,
+                                'Açılış bakiyesi',
                                 2,
                                 $hatalar
                             );
+
+                            if ($bakiye > 0) {
+                                if (!$this->temizleme->bakiyeYonu($v[11] ?? null)) {
+                                    $hatalar[] =
+                                        'Açılış bakiyesi için B/A yönü gerekli.';
+                                }
+
+                                if (!$this->temizleme->doviz($v[12] ?? null)) {
+                                    $hatalar[] =
+                                        'Açılış bakiyesi için döviz bilgisi gerekli.';
+                                }
+                            }
                         }
-
                     } catch (InvalidArgumentException $e) {
-
                         $hatalar[] =
-                            'Risk limiti: '.$e->getMessage();
+                            'Açılış bakiyesi: '.$e->getMessage();
                     }
 
-                    $bakiye = $this->sayiKontrol(
-                        $v[10] ?? null,
-                        'Açılış bakiyesi',
-                        $hatalar
-                    );
-
-                    if ($bakiye !== null) {
-
-                        if (!$this->temizleme->bakiyeYonu(
-                            $v[11] ?? null
-                        )) {
-                            $hatalar[] = 'Bakiye yönü belirsiz.';
-                        }
-
-                        if (!$this->temizleme->doviz(
-                            $v[12] ?? null
-                        )) {
-                            $hatalar[] = 'Döviz bilgisi belirsiz.';
-                        }
+                    if ($this->temizleme->metin($v[9] ?? null) !== null) {
+                        $uyarilar[] =
+                            'Risk limiti bu aktarımda kaydedilmeyecek.';
                     }
 
                     if (
-                        $this->temizleme->metin(
-                            $v[13] ?? null
-                        ) !== null &&
+                        $this->temizleme->metin($v[13] ?? null) !== null &&
                         !$this->temizleme->tarih($v[13])
                     ) {
-                        $hatalar[] = 'Son işlem tarihi geçersiz.';
+                        $uyarilar[] =
+                            'Son işlem tarihi geçersiz; tarih aktarılmayacak.';
                     }
 
                     $alanlar = [
@@ -221,23 +205,18 @@ class ExcelDogrulamaService
                     ];
 
                 } else {
-
-                    if (!$this->temizleme->birim(
-                        $v[3] ?? null
-                    )) {
+                    if (!$this->temizleme->birim($v[3] ?? null)) {
                         $hatalar[] = 'Birim tanınamadı.';
                     }
 
-                    $isimAnahtar = $this->temizleme->anahtar(
-                        $isim
-                    );
+                    $isimAnahtar = $this->temizleme->anahtar($isim);
 
                     if (
                         str_contains($isimAnahtar, 'kullanma') ||
                         str_contains($isimAnahtar, 'satistan kalkti')
                     ) {
-                        $hatalar[] =
-                            'Ürün satış durumu incelenmeli.';
+                        $uyarilar[] =
+                            'Ürün satıştan kalkmış veya kullanılmamalı olarak işaretli.';
                     }
 
                     $this->sayiKontrol(
@@ -246,35 +225,14 @@ class ExcelDogrulamaService
                         $hatalar
                     );
 
-                    $satisFiyati = $v[6] ?? null;
-
-                    if (is_string($satisFiyati)) {
-
-                        $satisFiyati = preg_replace(
-                            '/\s*(?:\+\s*kdv|\(?kdv\s+hariç\)?)\s*$/iu',
-                            '',
-                            $satisFiyati
-                        );
-                    }
-
-                    $this->sayiKontrol(
-                        $satisFiyati,
-                        'Satış fiyatı',
-                        $hatalar
-                    );
+                    $kdv = null;
 
                     try {
-
-                        $kdv = $this->temizleme->kdv(
-                            $v[7] ?? null
-                        );
+                        $kdv = $this->temizleme->kdv($v[7] ?? null);
 
                         if ($kdv === null) {
-
                             $hatalar[] = 'KDV bilgisi eksik.';
-
                         } else {
-
                             $this->sinirKontrol(
                                 $kdv,
                                 'KDV',
@@ -282,27 +240,43 @@ class ExcelDogrulamaService
                                 $hatalar
                             );
                         }
-
                     } catch (InvalidArgumentException $e) {
-
                         $hatalar[] = 'KDV geçersiz.';
                     }
 
-                    // Eski depo stokları ayrı kontrol edilir.
+                    try {
+                        $this->temizleme->urunFiyati(
+                            $v[6] ?? null,
+                            $kdv
+                        );
+                    } catch (InvalidArgumentException $e) {
+                        $hatalar[] = 'Satış fiyatı: '.$e->getMessage();
+                    }
 
-                    $this->sayiKontrol(
-                        $v[8] ?? null,
-                        'Merkez depo stoku',
-                        $uyarilar,
-                        3
-                    );
+                    // Eski stoklar aktarılmayacak.
+                    // Belirsiz stok değerleri bilgilendirme olarak raporlanır.
+                    foreach ([
+                        8 => 'Merkez depo stoku',
+                        9 => 'OSB depo stoku'
+                    ] as $index => $alan) {
+                        $deger = $this->temizleme->metin(
+                            $v[$index] ?? null
+                        );
 
-                    $this->sayiKontrol(
-                        $v[9] ?? null,
-                        'OSB depo stoku',
-                        $uyarilar,
-                        3
-                    );
+                        if ($deger !== null) {
+                            try {
+                                $stok = $this->temizleme->sayi($v[$index]);
+
+                                if ($stok !== null && $stok < 0) {
+                                    $uyarilar[] =
+                                        $alan.' negatif; eski stok aktarılmayacak.';
+                                }
+                            } catch (InvalidArgumentException $e) {
+                                $uyarilar[] =
+                                    $alan.' belirsiz; eski stok aktarılmayacak.';
+                            }
+                        }
+                    }
 
                     $this->sayiKontrol(
                         $v[10] ?? null,
@@ -320,7 +294,6 @@ class ExcelDogrulamaService
                 }
 
                 foreach ($alanlar as $index => $bilgi) {
-
                     $deger = $this->temizleme->metin(
                         $v[$index] ?? null
                     );
@@ -333,6 +306,26 @@ class ExcelDogrulamaService
                             $bilgi[0].' '.$bilgi[1].
                             ' karakteri aşamaz.';
                     }
+                }
+
+                $digerHatalar = array_values(array_diff(
+                    $hatalar,
+                    [
+                        'Excel içinde mükerrer kod.',
+                        'Kod veritabanında mevcut.'
+                    ]
+                ));
+
+                if ($excelMukkerrer) {
+                    $rapor['excel_mukerrer']++;
+                }
+
+                if ($veritabanindaMevcut) {
+                    $rapor['veritabaninda_mevcut']++;
+                }
+
+                if (!empty($digerHatalar)) {
+                    $rapor['diger_hata']++;
                 }
 
                 if (empty($hatalar)) {
@@ -350,7 +343,12 @@ class ExcelDogrulamaService
                     'kod' => $kod,
                     'isim' => $isim,
                     'hatalar' => $hatalar,
-                    'uyarilar' => $uyarilar
+                    'uyarilar' => $uyarilar,
+                    'durumlar' => [
+                        'excel_mukerrer' => $excelMukkerrer,
+                        'veritabaninda_mevcut' => $veritabanindaMevcut,
+                        'diger_hatalar' => $digerHatalar
+                    ]
                 ];
             }
 
@@ -366,13 +364,10 @@ class ExcelDogrulamaService
         array &$hatalar,
         int $basamak = 2
     ): ?float {
-
         try {
-
             $sayi = $this->temizleme->sayi($deger);
 
             if ($sayi !== null) {
-
                 $this->sinirKontrol(
                     $sayi,
                     $alan,
@@ -384,10 +379,7 @@ class ExcelDogrulamaService
             return $sayi;
 
         } catch (InvalidArgumentException $e) {
-
-            $hatalar[] =
-                $alan.': '.$e->getMessage();
-
+            $hatalar[] = $alan.': '.$e->getMessage();
             return null;
         }
     }
@@ -398,9 +390,7 @@ class ExcelDogrulamaService
         int $basamak,
         array &$hatalar
     ): void {
-
         if (!is_finite($sayi)) {
-
             $hatalar[] = $alan.' geçersiz.';
             return;
         }
@@ -415,7 +405,6 @@ class ExcelDogrulamaService
         }
 
         if (round($sayi, $basamak) !== $sayi) {
-
             $hatalar[] =
                 $alan.' en fazla '.$basamak.
                 ' ondalık basamak içerebilir.';

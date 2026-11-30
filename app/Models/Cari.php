@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Cari extends Model
 {
@@ -40,8 +41,23 @@ class Cari extends Model
         'son_islem_tarihi' => 'date',
     ];
 
-    public function stokHareketleri()
+    public function stokHareketleri(): HasMany
     {
         return $this->hasMany(StokHareketi::class, 'cari_id');
+    }
+
+    public function faturalar(): HasMany
+    {
+        return $this->hasMany(Fatura::class, 'cari_id');
+    }
+
+    public function tahsilatlar(): HasMany
+    {
+        return $this->hasMany(Tahsilat::class, 'cari_id');
+    }
+
+    public function cariHareketleri(): HasMany
+    {
+        return $this->hasMany(CariHareketi::class, 'cari_id');
     }
 }

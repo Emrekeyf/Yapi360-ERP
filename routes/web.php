@@ -7,7 +7,11 @@ use App\Http\Controllers\UrunController;
 use App\Http\Controllers\DepoController;
 use App\Http\Controllers\CariController;
 use App\Http\Controllers\ExcelController;
-use App\Http\Controllers\ExcelDisAktarimController;
+use App\Http\Controllers\SiparisController;
+use App\Http\Controllers\IrsaliyeController;
+use App\Http\Controllers\FaturaController;
+use App\Http\Controllers\TahsilatController;
+use App\Http\Controllers\CekController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -44,19 +48,85 @@ Route::get('/cariler/{cari}/duzenle', [CariController::class, 'edit'])->whereNum
 Route::put('/cariler/{cari}', [CariController::class, 'update'])->whereNumber('cari')->name('cari.update');
 Route::get('/cariler/{cari}', [CariController::class, 'show'])->whereNumber('cari')->name('cari.show');
 
-// EXCEL ICE AKTARMA
+// SIPARISLER
+Route::get('/siparisler', [SiparisController::class, 'index'])->name('siparis.index');
+Route::get('/siparisler/yeni', [SiparisController::class, 'create'])->name('siparis.create');
+Route::post('/siparisler', [SiparisController::class, 'store'])->name('siparis.store');
+
+Route::post('/siparisler/{id}/onayla', [SiparisController::class, 'onayla'])
+    ->whereNumber('id')
+    ->name('siparis.onayla');
+
+Route::get('/siparisler/{sipari}/irsaliye/yeni', [IrsaliyeController::class, 'create'])
+    ->whereNumber('sipari')
+    ->name('irsaliye.create');
+
+Route::post('/siparisler/{sipari}/irsaliye', [IrsaliyeController::class, 'store'])
+    ->whereNumber('sipari')
+    ->name('irsaliye.store');
+
+Route::get('/siparisler/{sipari}', [SiparisController::class, 'show'])
+    ->whereNumber('sipari')
+    ->name('siparis.show');
+
+// IRSALIYELER
+Route::get('/irsaliyeler', [IrsaliyeController::class, 'index'])
+    ->name('irsaliye.index');
+
+Route::get('/irsaliyeler/{irsaliye}', [IrsaliyeController::class, 'show'])
+    ->whereNumber('irsaliye')
+    ->name('irsaliye.show');
+
+Route::post('/irsaliyeler/{id}/kesinlestir', [IrsaliyeController::class, 'kesinlestir'])
+    ->whereNumber('id')
+    ->name('irsaliye.kesinlestir');
+
+// FATURALAR
+Route::get('/faturalar', [FaturaController::class, 'index'])
+    ->name('fatura.index');
+
+Route::get('/faturalar/{fatura}', [FaturaController::class, 'show'])
+    ->whereNumber('fatura')
+    ->name('fatura.show');
+
+Route::get('/irsaliyeler/{irsaliye}/fatura/yeni', [FaturaController::class, 'olusturForm'])
+    ->whereNumber('irsaliye')
+    ->name('fatura.create');
+
+Route::post('/irsaliyeler/{irsaliye}/fatura', [FaturaController::class, 'store'])
+    ->whereNumber('irsaliye')
+    ->name('fatura.store');
+
+// TAHSILATLAR
+Route::get('/tahsilatlar', [TahsilatController::class, 'index'])
+    ->name('tahsilat.index');
+
+Route::get('/tahsilatlar/yeni', [TahsilatController::class, 'create'])
+    ->name('tahsilat.create');
+
+Route::post('/tahsilatlar', [TahsilatController::class, 'store'])
+    ->name('tahsilat.store');
+
+Route::get('/tahsilatlar/{tahsilat}', [TahsilatController::class, 'show'])
+    ->whereNumber('tahsilat')
+    ->name('tahsilat.show');
+// CEK PORTFOYU
+Route::get('/cekler', [CekController::class, 'index'])
+    ->name('cek.index');
+
+Route::get('/cekler/{cek}', [CekController::class, 'show'])
+    ->whereNumber('cek')
+    ->name('cek.show');
+Route::post('/cekler/{cek}/tahsil-et', [CekController::class, 'tahsilEt'])
+    ->whereNumber('cek')
+    ->name('cek.tahsil-et');
+
+Route::post('/cekler/{cek}/karsiliksiz', [CekController::class, 'karsiliksiz'])
+    ->whereNumber('cek')
+    ->name('cek.karsiliksiz');
+
+// EXCEL
 Route::get('/excel', [ExcelController::class, 'index'])->name('excel.index');
 Route::post('/excel/onizleme', [ExcelController::class, 'onizleme'])->name('excel.onizleme');
 Route::post('/excel/aktar', [ExcelController::class, 'aktar'])->name('excel.aktar');
-
-// EXCEL DISA AKTARMA
-Route::get('/excel/indir/{tur}', [ExcelDisAktarimController::class, 'indir'])
-    ->whereIn('tur', [
-        'tumu',
-        'urunler',
-        'cariler',
-        'depolar',
-        'stoklar',
-        'hareketler'
-    ])
-    ->name('excel.indir');
+Route::get('/excel/indir', [ExcelController::class, 'indir'])->name('excel.indir');

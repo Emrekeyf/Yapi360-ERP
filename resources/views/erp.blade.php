@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -9,7 +8,8 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f4f6f9;color:#263345}
 header{background:#17283e;color:white;padding:22px 35px}
-header a{color:white;text-decoration:none;margin-right:20px}
+header a{color:white;text-decoration:none;margin-right:20px;display:inline-block;margin-bottom:8px}
+header a:hover{text-decoration:underline}
 .container{max-width:1450px;margin:25px auto;padding:20px}
 .panel,.card{background:white;padding:22px;border-radius:10px;margin-bottom:20px;overflow-x:auto}
 .cards,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
@@ -36,6 +36,11 @@ th{background:#17283e;color:white}
         <a href="{{ route('urun.index') }}">Ürünler</a>
         <a href="{{ route('depo.index') }}">Depolar</a>
         <a href="{{ route('cari.index') }}">Cariler</a>
+        <a href="{{ route('siparis.index') }}">Siparişler</a>
+        <a href="{{ route('irsaliye.index') }}">İrsaliyeler</a>
+        <a href="{{ route('fatura.index') }}">Faturalar</a>
+        <a href="{{ route('tahsilat.index') }}">Tahsilatlar</a>
+        <a href="{{ route('cek.index') }}">Çek Portföyü</a>
         <a href="{{ route('stok.index') }}">Stok Yönetimi</a>
         <a href="{{ route('stok.hareketler') }}">Stok Hareketleri</a>
         <a href="{{ route('excel.index') }}">Excel Yönetimi</a>
