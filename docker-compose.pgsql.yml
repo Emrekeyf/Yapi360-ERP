@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: yapi360-pgsql-test-db
+    environment:
+      POSTGRES_DB: yapi360_pg_test
+      POSTGRES_USER: yapi360_test
+      POSTGRES_PASSWORD: local_test_only_change_me
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yapi360_test -d yapi360_pg_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - yapi360_pgsql_test_data:/var/lib/postgresql/data
+    networks:
+      - yapi360-test
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: yapi360-pgsql-test-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_NAME: "Yapi360 ERP PostgreSQL Test"
+      APP_ENV: local
+      APP_KEY: "${APP_KEY:?APP_KEY ortam değişkenini ayarlayın}"
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:10000
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: yapi360_pg_test
+      DB_USERNAME: yapi360_test
+      DB_PASSWORD: local_test_only_change_me
+      SESSION_DRIVER: file
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+    ports:
+      - "10000:10000"
+    networks:
+      - yapi360-test
+
+networks:
+  yapi360-test:
+    driver: bridge
+
+volumes:
+  yapi360_pgsql_test_data:
