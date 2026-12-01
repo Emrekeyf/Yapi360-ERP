@@ -1,0 +1,42 @@
+# Git ve yerel geliştirme dosyaları
+.git
+.gitignore
+.github
+
+# Yerel sırlar ve veritabanı dosyaları
+.env
+.env.*
+!.env.example
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+*.bak
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.zip
+*.rar
+*.7z
+
+# Bağımlılıklar ve derleme çıktıları
+/vendor
+/node_modules
+/public/build
+/public/hot
+
+# Laravel çalışma zamanı dosyaları
+/storage/logs/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/storage/app/private/*
+/storage/app/excel/*
+/storage/app/public/*
+
+# Editör ve işletim sistemi dosyaları
+.idea
+.vscode
+.DS_Store
+Thumbs.db
